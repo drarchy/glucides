@@ -4,6 +4,8 @@ Application web pour compter les glucides d'un repas. Installable en PWA sur mob
 
 **https://drarchy.github.io/glucides/**
 
+[Feuille de route](docs/ROADMAP.md)
+
 ## Fonctionnalités
 
 ### Calcul du repas
@@ -15,9 +17,17 @@ Application web pour compter les glucides d'un repas. Installable en PWA sur mob
 
 ### Recherche d'aliments
 
-Pas de base à choisir : la recherche interroge toutes les sources dans un ordre de priorité fixe
-— **aliments perso**, puis la **liste simplifiée** (69 aliments courants), puis la **base complète**
-(3272 aliments CIQUAL). Résultats dédoublonnés par nom, 8 au maximum.
+La recherche affiche jusqu’à huit suggestions et ignore les accents et les majuscules.
+Le nom doit contenir tous les mots saisis, dans un ordre quelconque.
+
+Les **aliments perso** apparaissent en premier, dans l’ordre de leur liste. Les aliments
+de la **liste simplifiée** (69 aliments) et de la **base CIQUAL** (3 272 aliments) sont
+ensuite classés ensemble. Les noms qui commencent par la saisie complète arrivent en tête,
+suivis de ceux où sa première occurrence commence en début de mot, puis des autres correspondances.
+
+À pertinence égale, la liste simplifiée passe avant CIQUAL. Au sein d’une même base,
+les noms les plus courts passent alors en premier. Un aliment de ces deux bases est ignoré
+si son nom exact figure déjà parmi les suggestions retenues.
 
 ### Aliments perso
 
