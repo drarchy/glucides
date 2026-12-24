@@ -355,7 +355,7 @@ function save() {
 }
 
 // A row holds either grams or a number of portions; unite is the weight of one portion
-function grams(r) { return (r.pc && r.unite ? r.poids * r.unite : r.poids) || 0; }
+function grams(r) { return Number.isFinite(r.grammes) ? r.grammes : (r.pc && r.unite ? r.poids * r.unite : r.poids) || 0; }
 function gluc(r) { return grams(r) * r.pct / 100 || 0; }
 function r1(n) { return Math.round(n * 10) / 10; }
 
@@ -426,7 +426,7 @@ function render() {
       </div>
       <div class="field">
         <label>${r.pc ? 'Nombre' : 'Poids (g)'}</label>
-        <input type="number" inputmode="decimal" value="${r.poids || ''}"
+        <input type="number" inputmode="decimal" value="${Number(r.poids.toPrecision(10)) || ''}"
           placeholder="0" enterkeyhint="next" data-i="${i}" data-f="poids">
       </div>
       <div class="field">
@@ -443,14 +443,14 @@ function render() {
         <button type="button" class="btn-save-perso" onclick="saveRowPerso(${i})" title="Sauvegarder en perso">★</button>
         <button type="button" class="btn-delete" onclick="delRow(${i})">×</button>
       </div>
-      ${r.pc ? `<div class="row-hint">${r.poids || 0} × ${r.unite} g = ${r1(grams(r))} g</div>` : ''}
+      ${r.pc ? `<div class="row-hint">${Number(r.poids.toPrecision(10))} × ${r.unite} g = ${r1(grams(r))} g</div>` : ''}
     `;
     container.appendChild(div);
   });
   update();
 }
 
-function esc(s) { return (s || '').replace(/"/g, '&quot;'); }
+function esc(s) { return (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 // 0: the name starts with the query, 1: a word of it does, 2: matches anywhere
 function score(nom, q) {
   const n = norm(nom);
@@ -497,6 +497,7 @@ container.addEventListener('input', e => {
   if (!inp.dataset.f) return;
   const i = +inp.dataset.i, f = inp.dataset.f;
   rows[i][f] = f === 'nom' ? inp.value : parseFloat(inp.value) || 0;
+  if (f === 'poids') delete rows[i].grammes;
   const row = inp.closest('.row');
   row.querySelector('.result').textContent = r1(gluc(rows[i]));
   const hint = row.querySelector('.row-hint');
@@ -530,15 +531,26 @@ function showDropdown(inp, i) {
 
   if (!matches.length) { dd.classList.remove('open'); return; }
 
-  const html = matches.map((a, j) =>
-    `<div data-ai="${i}" data-aj="${j}" class="${j===0?'active':''}">` +
-    `${a.perso ? '★ ' : ''}${esc(a.nom)}` +
-    `<span class="pct">${a.unite ? a.unite + ' g/pc · ' : ''}${a.pct}%</span>` +
-    `${a.perso ? '<span class="del-perso" data-delperso="'+esc(a.nom)+'">×</span>' : ''}` +
-    `</div>`
-  ).join('');
-
-  dd.innerHTML = html;
+  dd.textContent = '';
+  matches.forEach((a, j) => {
+    const item = document.createElement('div');
+    item.dataset.ai = i;
+    item.dataset.aj = j;
+    if (j === 0) item.className = 'active';
+    item.textContent = (a.perso ? '★ ' : '') + a.nom;
+    const pct = document.createElement('span');
+    pct.className = 'pct';
+    pct.textContent = (a.unite ? a.unite + ' g/pc · ' : '') + a.pct + '%';
+    item.appendChild(pct);
+    if (a.perso) {
+      const del = document.createElement('span');
+      del.className = 'del-perso';
+      del.dataset.delperso = a.nom;
+      del.textContent = '×';
+      item.appendChild(del);
+    }
+    dd.appendChild(item);
+  });
   dd._matches = matches;
   dd.classList.add('open');
 }
@@ -588,12 +600,13 @@ function saveRowPerso(i) {
 
 function selectAliment(i, a) {
   const r = rows[i];
+  r.grammes = grams(r);
   r.nom = a.nom;
   r.pct = a.pct;
   // A perso food with a portion weight switches the row to counting portions
   r.unite = a.unite || 0;
   r.pc = !!a.unite;
-  if (r.pc && r.poids > 0) r.poids = r1(r.poids / r.unite);
+  r.poids = r.pc ? r.grammes / r.unite : r.grammes;
   render(); // the quantity label and the g|pc button depend on the mode
   container.children[i].querySelector('input[data-f="poids"]').focus();
 }
@@ -601,7 +614,8 @@ function selectAliment(i, a) {
 function togglePc(i) {
   const r = rows[i];
   if (!r.unite) return;
-  r.poids = r.pc ? r1(r.poids * r.unite) : r1(r.poids / r.unite);
+  r.grammes = grams(r);
+  r.poids = r.pc ? r.grammes : r.grammes / r.unite;
   r.pc = !r.pc;
   render();
   container.children[i].querySelector('input[data-f="poids"]').focus();
